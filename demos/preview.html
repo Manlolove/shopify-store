@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <title>产品卡片交互优化 - 预览</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+          sans-serif;
+        background-color: #f8f9fa;
+        padding: 2rem;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        text-align: center;
+        margin-bottom: 3rem;
+        color: #333;
+        font-size: 2.5rem;
+      }
+
+      .featured-products-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 2rem;
+      }
+
+      /* 产品卡片样式 */
+      .collection-product {
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      .collection-product:hover {
+        transform: translateY(-8px) scale(1.02);
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+      }
+
+      .collection-product__image {
+        position: relative;
+        overflow: hidden;
+        border-radius: 12px 12px 0 0;
+        height: 250px;
+        background: linear-gradient(45deg, #f0f0f0, #e0e0e0);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #666;
+        font-size: 1.2rem;
+      }
+
+      .collection-product__image img {
+        transition: transform 0.3s ease;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .collection-product:hover .collection-product__image img {
+        transform: scale(1.05);
+      }
+
+      .collection-product__content {
+        padding: 1.5rem;
+        text-align: center;
+      }
+
+      .collection-product__content p {
+        margin: 0.5rem 0;
+        font-size: 1.1rem;
+      }
+
+      .collection-product__content a {
+        text-decoration: none;
+        color: inherit;
+        font-weight: 600;
+      }
+
+      .collection-product__content a:hover {
+        color: #007bff;
+      }
+
+      /* Quick View 按钮样式 */
+      .collection-product__actions {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        opacity: 0;
+        transform: translateY(10px);
+        transition: opacity 0.3s ease, transform 0.3s ease;
+      }
+
+      .collection-product:hover .collection-product__actions {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .quick-view-btn {
+        background: rgba(255, 255, 255, 0.95);
+        border: none;
+        padding: 0.75rem 1.5rem;
+        border-radius: 25px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #333;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      .quick-view-btn:hover {
+        background: #007bff;
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+      }
+
+      /* 库存显示样式 */
+      .product-inventory {
+        margin-top: 0.5rem;
+        font-size: 0.9rem;
+      }
+
+      .inventory-low {
+        color: #dc3545;
+        font-weight: 600;
+      }
+
+      .inventory-available {
+        color: #28a745;
+        font-weight: 500;
+      }
+
+      .inventory-out {
+        color: #6c757d;
+        font-weight: 500;
+      }
+
+      .product-price {
+        font-weight: 700;
+        font-size: 1.2rem;
+        color: #333;
+        margin: 0.75rem 0;
+      }
+
+      /* 模态框样式 */
+      .modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .modal.show {
+        display: flex;
+      }
+
+      .modal-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(4px);
+      }
+
+      .modal-content {
+        position: relative;
+        background: white;
+        border-radius: 12px;
+        max-width: 800px;
+        width: 90%;
+        max-height: 90vh;
+        overflow-y: auto;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        animation: modalSlideIn 0.3s ease-out;
+      }
+
+      .modal-close {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        background: none;
+        border: none;
+        font-size: 2rem;
+        color: #666;
+        cursor: pointer;
+        z-index: 1001;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        transition: background-color 0.3s ease;
+      }
+
+      .modal-close:hover {
+        background: rgba(0, 0, 0, 0.1);
+      }
+
+      @keyframes modalSlideIn {
+        from {
+          opacity: 0;
+          transform: translateY(-50px) scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .quick-view-product {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+        padding: 2rem;
+      }
+
+      .quick-view-images {
+        background: linear-gradient(45deg, #f0f0f0, #e0e0e0);
+        border-radius: 8px;
+        height: 300px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #666;
+      }
+
+      .quick-view-info {
+        padding-left: 1rem;
+      }
+
+      .product-title {
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+        color: #333;
+      }
+
+      .product-price {
+        margin-bottom: 1rem;
+      }
+
+      .price-current {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: #333;
+      }
+
+      .product-description {
+        margin-bottom: 1.5rem;
+        color: #666;
+        line-height: 1.6;
+      }
+
+      .add-to-cart-btn {
+        width: 100%;
+        padding: 1rem;
+        background: #007bff;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        font-size: 1.1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+        margin-bottom: 1rem;
+      }
+
+      .add-to-cart-btn:hover {
+        background: #0056b3;
+      }
+
+      .view-full-product {
+        color: #007bff;
+        text-decoration: none;
+        font-weight: 500;
+      }
+
+      .view-full-product:hover {
+        text-decoration: underline;
+      }
+
+      /* 响应式设计 */
+      @media (max-width: 768px) {
+        .featured-products-grid {
+          grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+          gap: 1rem;
+        }
+
+        .collection-product:hover {
+          transform: translateY(-4px) scale(1.01);
+        }
+
+        .collection-product__content {
+          padding: 1rem;
+        }
+
+        .collection-product__actions {
+          opacity: 1;
+          transform: translateY(0);
+        }
+
+        .quick-view-btn {
+          padding: 0.5rem 1rem;
+          font-size: 0.8rem;
+        }
+
+        .quick-view-product {
+          grid-template-columns: 1fr;
+          gap: 1rem;
+          padding: 1rem;
+        }
+
+        .quick-view-info {
+          padding-left: 0;
+        }
+      }
+
+      .demo-info {
+        background: #e3f2fd;
+        border: 1px solid #2196f3;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 2rem;
+        text-align: center;
+      }
+
+      .demo-info h3 {
+        color: #1976d2;
+        margin-bottom: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🛍️ 产品卡片交互优化预览</h1>
+
+      <div class="demo-info">
+        <h3>✨ 功能演示说明</h3>
+        <p><strong>悬停效果：</strong>将鼠标悬停在产品卡片上查看动态放大效果</p>
+        <p>
+          <strong>Quick View：</strong>悬停时点击"Quick view"按钮查看产品详情
+        </p>
+        <p>
+          <strong>库存显示：</strong
+          >查看不同产品的库存状态（红色=低库存，绿色=有库存，灰色=缺货）
+        </p>
+      </div>
+
+      <div class="featured-products-grid">
+        <!-- 产品卡片 1 -->
+        <div
+          class="collection-product"
+          data-product-id="1"
+        >
+          <div class="collection-product__image">
+            <div>产品图片 1</div>
+          </div>
+
+          <div class="collection-product__actions">
+            <button
+              class="quick-view-btn"
+              data-product-handle="product-1"
+            >
+              Quick view
+            </button>
+          </div>
+
+          <div class="collection-product__content">
+            <p><a href="#">精美无线耳机</a></p>
+            <p class="product-price">¥299.00</p>
+
+            <div class="product-inventory">
+              <span class="inventory-low">仅剩 5 件！</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 产品卡片 2 -->
+        <div
+          class="collection-product"
+          data-product-id="2"
+        >
+          <div class="collection-product__image">
+            <div>产品图片 2</div>
+          </div>
+
+          <div class="collection-product__actions">
+            <button
+              class="quick-view-btn"
+              data-product-handle="product-2"
+            >
+              Quick view
+            </button>
+          </div>
+
+          <div class="collection-product__content">
+            <p><a href="#">智能手表 Pro</a></p>
+            <p class="product-price">¥1299.00</p>
+
+            <div class="product-inventory">
+              <span class="inventory-available">有库存</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 产品卡片 3 -->
+        <div
+          class="collection-product"
+          data-product-id="3"
+        >
+          <div class="collection-product__image">
+            <div>产品图片 3</div>
+          </div>
+
+          <div class="collection-product__actions">
+            <button
+              class="quick-view-btn"
+              data-product-handle="product-3"
+            >
+              Quick view
+            </button>
+          </div>
+
+          <div class="collection-product__content">
+            <p><a href="#">便携充电宝</a></p>
+            <p class="product-price">¥89.00</p>
+
+            <div class="product-inventory">
+              <span class="inventory-out">缺货</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 产品卡片 4 -->
+        <div
+          class="collection-product"
+          data-product-id="4"
+        >
+          <div class="collection-product__image">
+            <div>产品图片 4</div>
+          </div>
+
+          <div class="collection-product__actions">
+            <button
+              class="quick-view-btn"
+              data-product-handle="product-4"
+            >
+              Quick view
+            </button>
+          </div>
+
+          <div class="collection-product__content">
+            <p><a href="#">蓝牙音响</a></p>
+            <p class="product-price">¥199.00</p>
+
+            <div class="product-inventory">
+              <span class="inventory-low">仅剩 8 件！</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 产品卡片 5 -->
+        <div
+          class="collection-product"
+          data-product-id="5"
+        >
+          <div class="collection-product__image">
+            <div>产品图片 5</div>
+          </div>
+
+          <div class="collection-product__actions">
+            <button
+              class="quick-view-btn"
+              data-product-handle="product-5"
+            >
+              Quick view
+            </button>
+          </div>
+
+          <div class="collection-product__content">
+            <p><a href="#">手机壳套装</a></p>
+            <p class="product-price">¥59.00</p>
+
+            <div class="product-inventory">
+              <span class="inventory-available">有库存</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 产品卡片 6 -->
+        <div
+          class="collection-product"
+          data-product-id="6"
+        >
+          <div class="collection-product__image">
+            <div>产品图片 6</div>
+          </div>
+
+          <div class="collection-product__actions">
+            <button
+              class="quick-view-btn"
+              data-product-handle="product-6"
+            >
+              Quick view
+            </button>
+          </div>
+
+          <div class="collection-product__content">
+            <p><a href="#">数据线三件套</a></p>
+            <p class="product-price">¥39.00</p>
+
+            <div class="product-inventory">
+              <span class="inventory-available">有库存</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick View 模态框 -->
+    <div
+      id="quick-view-modal"
+      class="modal"
+    >
+      <div class="modal-overlay"></div>
+      <div class="modal-content">
+        <button class="modal-close">&times;</button>
+        <div id="modal-product-content">
+          <!-- AJAX加载的产品内容将在这里显示 -->
+        </div>
+      </div>
+    </div>
+
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        const quickViewBtns = document.querySelectorAll('.quick-view-btn')
+        const modal = document.getElementById('quick-view-modal')
+        const modalContent = document.getElementById('modal-product-content')
+        const modalClose = document.querySelector('.modal-close')
+        const modalOverlay = document.querySelector('.modal-overlay')
+
+        // 模拟产品数据
+        const products = {
+          'product-1': {
+            title: '精美无线耳机',
+            price: 29900,
+            description:
+              '高品质无线耳机，支持降噪功能，续航时间长达30小时。采用最新的蓝牙5.0技术，音质清晰，佩戴舒适。',
+            inventory: 5,
+            available: true,
+          },
+          'product-2': {
+            title: '智能手表 Pro',
+            price: 129900,
+            description:
+              '功能强大的智能手表，支持健康监测、运动追踪、消息提醒等功能。1.9英寸AMOLED屏幕，7天超长续航。',
+            inventory: 25,
+            available: true,
+          },
+          'product-3': {
+            title: '便携充电宝',
+            price: 8900,
+            description:
+              '20000mAh大容量充电宝，支持快充和无线充电。轻薄便携，适合出差旅行使用。',
+            inventory: 0,
+            available: false,
+          },
+          'product-4': {
+            title: '蓝牙音响',
+            price: 19900,
+            description:
+              '360度环绕立体声音响，支持蓝牙5.0连接。防水防尘设计，适合户外使用。',
+            inventory: 8,
+            available: true,
+          },
+          'product-5': {
+            title: '手机壳套装',
+            price: 5900,
+            description:
+              '三件套手机保护壳，包含透明壳、硅胶壳和翻盖壳。多种颜色可选，全面保护您的手机。',
+            inventory: 50,
+            available: true,
+          },
+          'product-6': {
+            title: '数据线三件套',
+            price: 3900,
+            description:
+              '包含Lightning、USB-C和Micro-USB三种接口的数据线，长度1米，支持快充传输。',
+            inventory: 100,
+            available: true,
+          },
+        }
+
+        // 打开模态框
+        function openModal() {
+          modal.classList.add('show')
+          document.body.style.overflow = 'hidden'
+        }
+
+        // 关闭模态框
+        function closeModal() {
+          modal.classList.remove('show')
+          document.body.style.overflow = 'auto'
+          modalContent.innerHTML =
+            '<div style="text-align: center; padding: 2rem;">Loading...</div>'
+        }
+
+        // Quick View 按钮点击事件
+        quickViewBtns.forEach((btn) => {
+          btn.addEventListener('click', function (e) {
+            e.preventDefault()
+            const productHandle = this.getAttribute('data-product-handle')
+
+            openModal()
+            renderProductModal(products[productHandle])
+          })
+        })
+
+        // 关闭模态框事件
+        modalClose.addEventListener('click', closeModal)
+        modalOverlay.addEventListener('click', closeModal)
+
+        // ESC键关闭模态框
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && modal.classList.contains('show')) {
+            closeModal()
+          }
+        })
+
+        // 渲染产品模态框内容
+        function renderProductModal(product) {
+          const inventoryStatus =
+            product.inventory <= 10 && product.inventory > 0
+              ? `<span class="inventory-low">仅剩 ${product.inventory} 件！</span>`
+              : product.inventory > 10
+              ? `<span class="inventory-available">有库存</span>`
+              : `<span class="inventory-out">缺货</span>`
+
+          modalContent.innerHTML = `
+                    <div class="quick-view-product">
+                        <div class="quick-view-images">
+                            <div>产品图片</div>
+                        </div>
+                        
+                        <div class="quick-view-info">
+                            <h2 class="product-title">${product.title}</h2>
+                            <div class="product-price">
+                                <span class="price-current">¥${(
+                                  product.price / 100
+                                ).toFixed(2)}</span>
+                            </div>
+                            
+                            <div class="product-description">
+                                <p>${product.description}</p>
+                            </div>
+                            
+                            <div class="product-inventory-modal">
+                                ${inventoryStatus}
+                            </div>
+                            
+                            <button class="add-to-cart-btn" ${
+                              product.available ? '' : 'disabled'
+                            }>
+                                ${product.available ? '加入购物车' : '缺货'}
+                            </button>
+                            
+                            <div class="product-actions">
+                                <a href="#" class="view-full-product">查看完整产品页面</a>
+                            </div>
+                        </div>
+                    </div>
+                `
+        }
+      })
+    </script>
+  </body>
+</html>

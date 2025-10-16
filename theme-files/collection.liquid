@@ -1,0 +1,418 @@
+{% comment %}
+  This section is used in the collection template to render collection page
+  listing all products within a collection.
+
+  https://shopify.dev/docs/storefronts/themes/architecture/templates/collection
+{% endcomment %}
+
+<h1>{{ collection.title }}</h1>
+
+<div class="collection-products">
+  {% paginate collection.products by 20 %}
+    {% for product in collection.products %}
+      {% render 'product-card', product: product %}
+    {% endfor %}
+
+    {{ paginate | default_pagination }}
+  {% endpaginate %}
+</div>
+
+<!-- Quick View 模态框 -->
+<div id="quick-view-modal" class="modal" style="display: none;">
+  <div class="modal-overlay"></div>
+  <div class="modal-content">
+    <button class="modal-close">&times;</button>
+    <div id="modal-product-content">
+      <!-- AJAX加载的产品内容将在这里显示 -->
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .collection-products {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 2rem;
+    padding: 2rem 0;
+  }
+
+  /* 响应式设计 */
+  @media (max-width: 768px) {
+    .collection-products {
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 1rem;
+      padding: 1rem 0;
+    }
+  }
+
+  /* 模态框样式 */
+  .modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-content {
+    position: relative;
+    background: white;
+    border-radius: 12px;
+    max-width: 800px;
+    width: 90%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+    animation: modalSlideIn 0.3s ease-out;
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    background: none;
+    border: none;
+    font-size: 2rem;
+    color: #666;
+    cursor: pointer;
+    z-index: 1001;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background-color 0.3s ease;
+  }
+
+  .modal-close:hover {
+    background: rgba(0, 0, 0, 0.1);
+  }
+
+  @keyframes modalSlideIn {
+    from {
+      opacity: 0;
+      transform: translateY(-50px) scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* 模态框响应式设计 */
+  @media (max-width: 768px) {
+    .modal-content {
+      width: 95%;
+      max-height: 95vh;
+      margin: 1rem;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  document.addEventListener('DOMContentLoaded', function() {
+    const quickViewBtns = document.querySelectorAll('.quick-view-btn');
+    const modal = document.getElementById('quick-view-modal');
+    const modalContent = document.getElementById('modal-product-content');
+    const modalClose = document.querySelector('.modal-close');
+    const modalOverlay = document.querySelector('.modal-overlay');
+
+    // 打开模态框
+    function openModal() {
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
+
+    // 关闭模态框
+    function closeModal() {
+      modal.style.display = 'none';
+      document.body.style.overflow = 'auto';
+      modalContent.innerHTML = '<div style="text-align: center; padding: 2rem;">Loading...</div>';
+    }
+
+    // Quick View 按钮点击事件
+    quickViewBtns.forEach(btn => {
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        const productHandle = this.getAttribute('data-product-handle');
+        
+        openModal();
+        loadProductQuickView(productHandle);
+      });
+    });
+
+    // 关闭模态框事件
+    modalClose.addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', closeModal);
+
+    // ESC键关闭模态框
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && modal.style.display === 'flex') {
+        closeModal();
+      }
+    });
+
+    // AJAX加载产品详情
+    function loadProductQuickView(productHandle) {
+      fetch(`/products/${productHandle}.js`)
+        .then(response => response.json())
+        .then(product => {
+          renderProductModal(product);
+        })
+        .catch(error => {
+          console.error('Error loading product:', error);
+          modalContent.innerHTML = `
+            <div style="text-align: center; padding: 2rem; color: #dc3545;">
+              <h3>Error loading product</h3>
+              <p>Please try again later.</p>
+            </div>
+          `;
+        });
+    }
+
+    // 渲染产品模态框内容
+    function renderProductModal(product) {
+      const variants = product.variants;
+      const currentVariant = variants[0];
+      
+      modalContent.innerHTML = `
+        <div class="quick-view-product">
+          <div class="quick-view-images">
+            ${product.images.map(image => `
+              <img src="${image}" alt="${product.title}" style="width: 100%; height: auto; border-radius: 8px;">
+            `).join('')}
+          </div>
+          
+          <div class="quick-view-info">
+            <h2 class="product-title">${product.title}</h2>
+            <div class="product-price">
+              <span class="price-current">${formatMoney(currentVariant.price)}</span>
+              ${currentVariant.compare_at_price > currentVariant.price ? 
+                `<span class="price-compare">${formatMoney(currentVariant.compare_at_price)}</span>` : ''}
+            </div>
+            
+            <div class="product-description">
+              ${product.description ? `<p>${product.description.substring(0, 200)}...</p>` : ''}
+            </div>
+            
+            <form class="product-form" action="/cart/add" method="post" enctype="multipart/form-data">
+              <input type="hidden" name="id" value="${currentVariant.id}">
+              
+              ${variants.length > 1 ? `
+                <div class="product-variants">
+                  <label>Options:</label>
+                  <select name="id" onchange="updateVariantInfo(this.value, ${JSON.stringify(variants)})">
+                    ${variants.map(variant => `
+                      <option value="${variant.id}" ${variant.id === currentVariant.id ? 'selected' : ''}>
+                        ${variant.title} - ${formatMoney(variant.price)}
+                      </option>
+                    `).join('')}
+                  </select>
+                </div>
+              ` : ''}
+              
+              <div class="quantity-selector">
+                <label for="quantity">Quantity:</label>
+                <input type="number" id="quantity" name="quantity" value="1" min="1">
+              </div>
+              
+              <div class="product-inventory-modal">
+                ${currentVariant.inventory_quantity <= 10 && currentVariant.inventory_quantity > 0 ? 
+                  `<span class="inventory-low">Only ${currentVariant.inventory_quantity} left!</span>` :
+                  currentVariant.inventory_quantity > 10 ?
+                  `<span class="inventory-available">In Stock</span>` :
+                  `<span class="inventory-out">Out of Stock</span>`
+                }
+              </div>
+              
+              <button type="submit" class="add-to-cart-btn" ${currentVariant.available ? '' : 'disabled'}>
+                ${currentVariant.available ? 'Add to Cart' : 'Sold Out'}
+              </button>
+            </form>
+            
+            <div class="product-actions">
+              <a href="/products/${product.handle}" class="view-full-product">View Full Product</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 更新变体信息
+    window.updateVariantInfo = function(variantId, variants) {
+      const variant = variants.find(v => v.id == variantId);
+      if (variant) {
+        document.querySelector('.price-current').textContent = formatMoney(variant.price);
+        const comparePrice = document.querySelector('.price-compare');
+        if (variant.compare_at_price > variant.price) {
+          if (!comparePrice) {
+            document.querySelector('.product-price').innerHTML += `<span class="price-compare">${formatMoney(variant.compare_at_price)}</span>`;
+          } else {
+            comparePrice.textContent = formatMoney(variant.compare_at_price);
+          }
+        } else if (comparePrice) {
+          comparePrice.remove();
+        }
+        
+        const inventorySpan = document.querySelector('.product-inventory-modal span');
+        if (variant.inventory_quantity <= 10 && variant.inventory_quantity > 0) {
+          inventorySpan.className = 'inventory-low';
+          inventorySpan.textContent = `Only ${variant.inventory_quantity} left!`;
+        } else if (variant.inventory_quantity > 10) {
+          inventorySpan.className = 'inventory-available';
+          inventorySpan.textContent = 'In Stock';
+        } else {
+          inventorySpan.className = 'inventory-out';
+          inventorySpan.textContent = 'Out of Stock';
+        }
+        
+        const addToCartBtn = document.querySelector('.add-to-cart-btn');
+        addToCartBtn.disabled = !variant.available;
+        addToCartBtn.textContent = variant.available ? 'Add to Cart' : 'Sold Out';
+      }
+    };
+
+    // 格式化货币
+    function formatMoney(cents) {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD'
+      }).format(cents / 100);
+    }
+  });
+{% endjavascript %}
+
+{% stylesheet %}
+  .quick-view-product {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    padding: 2rem;
+  }
+
+  .quick-view-images img {
+    margin-bottom: 1rem;
+  }
+
+  .quick-view-info {
+    padding-left: 1rem;
+  }
+
+  .product-title {
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+    color: #333;
+  }
+
+  .product-price {
+    margin-bottom: 1rem;
+  }
+
+  .price-current {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #333;
+  }
+
+  .price-compare {
+    font-size: 1rem;
+    color: #999;
+    text-decoration: line-through;
+    margin-left: 0.5rem;
+  }
+
+  .product-description {
+    margin-bottom: 1.5rem;
+    color: #666;
+    line-height: 1.6;
+  }
+
+  .product-variants,
+  .quantity-selector {
+    margin-bottom: 1rem;
+  }
+
+  .product-variants select,
+  .quantity-selector input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 1rem;
+  }
+
+  .product-inventory-modal {
+    margin-bottom: 1rem;
+  }
+
+  .add-to-cart-btn {
+    width: 100%;
+    padding: 1rem;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+
+  .add-to-cart-btn:hover:not(:disabled) {
+    background: #0056b3;
+  }
+
+  .add-to-cart-btn:disabled {
+    background: #6c757d;
+    cursor: not-allowed;
+  }
+
+  .product-actions {
+    margin-top: 1.5rem;
+    text-align: center;
+  }
+
+  .view-full-product {
+    color: #007bff;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .view-full-product:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 768px) {
+    .quick-view-product {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      padding: 1rem;
+    }
+
+    .quick-view-info {
+      padding-left: 0;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.collection",
+  "settings": []
+}
+{% endschema %}

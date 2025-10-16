@@ -1,0 +1,202 @@
+{% doc %}
+  Product Card Component
+  
+  Renders a product card with hover effects, quick view button, and inventory display.
+  
+  @param {product} product - Product object (required)
+  @param {string} [card_class] - Additional CSS classes for the card
+  @param {boolean} [show_quick_view] - Show quick view button (default: true)
+  @param {boolean} [show_inventory] - Show inventory status (default: true)
+  
+  @example
+  {% render 'product-card', product: product %}
+  {% render 'product-card', product: product, show_quick_view: false %}
+{% enddoc %}
+
+{% liquid
+  assign product = product | default: empty
+  assign card_class = card_class | default: ''
+  assign show_quick_view = show_quick_view | default: true
+  assign show_inventory = show_inventory | default: true
+  
+  unless product != empty
+    echo '<!-- Error: product parameter required for product-card snippet -->'
+    break
+  endunless
+  
+  assign current_variant = product.selected_or_first_available_variant
+%}
+
+<div class="collection-product {{ card_class }}" data-product-id="{{ product.id }}">
+  {% if product.featured_image %}
+    {% render 'image',
+      class: 'collection-product__image',
+      image: product.featured_image,
+      url: product.url,
+      width: 400,
+      height: 400,
+      crop: 'center'
+    %}
+  {% endif %}
+  
+  {% if show_quick_view %}
+    <div class="collection-product__actions">
+      <button class="quick-view-btn" data-product-handle="{{ product.handle }}">
+        {{ 'products.quick_view' | t }}
+      </button>
+    </div>
+  {% endif %}
+  
+  <div class="collection-product__content">
+    <p>{{ product.title | escape | link_to: product.url }}</p>
+    <p class="product-price">{{ product.price | money }}</p>
+    
+    {% if show_inventory %}
+      <div class="product-inventory">
+        {% if current_variant.inventory_quantity <= 10 and current_variant.inventory_quantity > 0 %}
+          <span class="inventory-low">{{ 'products.inventory_low' | t: quantity: current_variant.inventory_quantity }}</span>
+        {% elsif current_variant.inventory_quantity > 10 %}
+          <span class="inventory-available">{{ 'products.in_stock' | t }}</span>
+        {% else %}
+          <span class="inventory-out">{{ 'products.out_of_stock' | t }}</span>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% stylesheet %}
+  .collection-product {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  .collection-product:hover {
+    transform: translateY(-8px) scale(1.02);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+  }
+
+  .collection-product__image {
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .collection-product__image img {
+    transition: transform 0.3s ease;
+    width: 100%;
+    height: auto;
+  }
+
+  .collection-product:hover .collection-product__image img {
+    transform: scale(1.05);
+  }
+
+  .collection-product__content {
+    padding: 1.5rem;
+    text-align: center;
+  }
+
+  .collection-product__content p {
+    margin: 0.5rem 0;
+    font-size: 1.1rem;
+  }
+
+  .collection-product__content a {
+    text-decoration: none;
+    color: inherit;
+    font-weight: 600;
+  }
+
+  .collection-product__content a:hover {
+    color: #007bff;
+  }
+
+  /* Quick View 按钮样式 */
+  .collection-product__actions {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+
+  .collection-product:hover .collection-product__actions {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .quick-view-btn {
+    background: rgba(255, 255, 255, 0.95);
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 25px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #333;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  .quick-view-btn:hover {
+    background: #007bff;
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+  }
+
+  /* 库存显示样式 */
+  .product-inventory {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .inventory-low {
+    color: #dc3545;
+    font-weight: 600;
+  }
+
+  .inventory-available {
+    color: #28a745;
+    font-weight: 500;
+  }
+
+  .inventory-out {
+    color: #6c757d;
+    font-weight: 500;
+  }
+
+  .product-price {
+    font-weight: 700;
+    font-size: 1.2rem;
+    color: #333;
+    margin: 0.75rem 0;
+  }
+
+  /* 响应式设计 */
+  @media (max-width: 768px) {
+    .collection-product:hover {
+      transform: translateY(-4px) scale(1.01);
+    }
+    
+    .collection-product__content {
+      padding: 1rem;
+    }
+
+    .collection-product__actions {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .quick-view-btn {
+      padding: 0.5rem 1rem;
+      font-size: 0.8rem;
+    }
+  }
+{% endstylesheet %}
